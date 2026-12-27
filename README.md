@@ -108,6 +108,15 @@ python Trading-stats-analyzer.py --ticker INFY.NS --capital 100000
 python Trading-stats-analyzer.py --ticker HDFCBANK.NS --period 2y --capital 75000
 ````
 
+Run on your own trade history (a CSV with one column of returns in percent, one row per trade or day, and an optional `date` column):
+
+````bash
+python Trading-stats-analyzer.py --csv my_trades.csv --capital 100000
+python Trading-stats-analyzer.py --csv my_trades.csv --column pnl_pct
+````
+
+If you don't pass `--column`, the first of `return_pct`, `return`, `returns` or `pnl_pct` is used.
+
 All four charts are saved automatically to `/images/` on every run.
 
 ---
@@ -125,6 +134,6 @@ Send a CSV of your trade returns (daily or per-trade). I'll return a PDF report 
 
 ## About the author
 
-**Shivam Tyagi** — CMT Level I charterholder. Python developer focused on quantitative tools for Indian markets. Available for freelance work on data automation, backtesting, and trading analytics projects.
+**Shivam Tyagi** — passed CMT Level I. Python developer focused on quantitative tools for Indian markets. Available for freelance work on data automation, backtesting, and trading analytics projects.
 
 [github.com/QuantShivam](https://github.com/QuantShivam) · [shivam@quantshivam.com](mailto:shivam@quantshivam.com)

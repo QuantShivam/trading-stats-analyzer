@@ -28,6 +28,8 @@ Usage
     python analyzer.py
     python analyzer.py --ticker TCS.NS --period 1y
     python analyzer.py --ticker INFY.NS --period 6mo --capital 100000
+    python analyzer.py --csv my_trades.csv --capital 100000
+    python analyzer.py --csv my_trades.csv --column pnl_pct
 """
  
 import argparse
@@ -83,6 +85,31 @@ def load_returns(ticker: str, period: str) -> pd.Series:
     return returns, prices
  
  
+def load_returns_from_csv(path: str, column: str = None) -> pd.Series:
+    """
+    Load a client's own returns from a CSV file instead of downloading prices.
+    The CSV needs one column of returns in percent, one row per trade or day
+    (for example 1.25 for +1.25%). If no column name is given, the first of
+    return_pct, return, returns or pnl_pct that exists is used.
+    """
+    df = pd.read_csv(path)
+    if column is None:
+        for name in ["return_pct", "return", "returns", "pnl_pct"]:
+            if name in df.columns:
+                column = name
+                break
+    if column is None or column not in df.columns:
+        raise SystemExit(f"  ✗ No returns column found in {path}. "
+                         f"Columns are: {list(df.columns)}. Use --column NAME.")
+    if "date" in [c.lower() for c in df.columns]:
+        date_col = [c for c in df.columns if c.lower() == "date"][0]
+        df.index = pd.to_datetime(df[date_col], errors="coerce")
+    returns = pd.to_numeric(df[column], errors="coerce").dropna()
+    prices  = (1 + returns / 100).cumprod()        # equity index from the returns
+    print(f"  ✓ {len(returns)} rows loaded from {path} (column '{column}')")
+    return returns, prices
+
+
 # ──────────────────────────────────────────────────────────────
 #  TOPIC 1 — Sharpe Ratio
 # ──────────────────────────────────────────────────────────────
@@ -128,7 +155,8 @@ def max_drawdown(returns: pd.Series, capital: float) -> dict:
     worst_dt = drawdown.idxmin()
     return {
         "max_drawdown"     : round(max_dd, 2),
-        "worst_date"       : str(worst_dt.date()),
+        "worst_date"       : (str(worst_dt.date()) if hasattr(worst_dt, "date")
+                              else f"row {worst_dt}"),
         "final_equity"     : round(equity.iloc[-1], 2),
         "equity_curve"     : equity,       # NEW — full array, for charting
         "drawdown_series"  : drawdown,     # NEW — full array, for charting
@@ -525,13 +553,22 @@ def parse_args():
     p.add_argument("--ticker",  default=DEFAULT_TICKER)
     p.add_argument("--period",  default=DEFAULT_PERIOD)
     p.add_argument("--capital", default=DEFAULT_CAPITAL, type=float)
+    p.add_argument("--csv",     default=None,
+                   help="CSV of your own trade or daily returns in percent")
+    p.add_argument("--column",  default=None,
+                   help="Name of the returns column in the CSV")
     return p.parse_args()
  
  
 def main():
     args    = parse_args()
-    returns, prices = load_returns(args.ticker, args.period)
-    print_report(args.ticker, args.period, args.capital, returns, prices)
+    if args.csv:
+        returns, prices = load_returns_from_csv(args.csv, args.column)
+        label = os.path.splitext(os.path.basename(args.csv))[0]
+        print_report(label, "custom CSV", args.capital, returns, prices)
+    else:
+        returns, prices = load_returns(args.ticker, args.period)
+        print_report(args.ticker, args.period, args.capital, returns, prices)
  
  
 if __name__ == "__main__":
